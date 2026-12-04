@@ -932,18 +932,51 @@ class _CalendarPageViewState extends State<CalendarPageView> {
           ),
           SizedBox(height: 4),
 
-          Row(
-            children: [
-              Icon(Icons.person_outline, size: 14, color: AppTheme.textSecondary),
-              SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  '${evt.patientName}${evt.patientId != null ? ' (${evt.patientId})' : ''}',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
-                  overflow: TextOverflow.ellipsis,
+          Builder(
+            builder: (context) {
+              Patient? linkedPatient;
+              if (evt.patientId != null && evt.patientId!.isNotEmpty) {
+                linkedPatient = PatientRepository.getPatientById(evt.patientId!);
+              }
+              linkedPatient ??= PatientRepository.getAllPatients()
+                  .cast<Patient?>()
+                  .firstWhere(
+                    (p) => p != null && p.fullName.toLowerCase() == evt.patientName.trim().toLowerCase(),
+                    orElse: () => null,
+                  );
+
+              final canOpen = linkedPatient != null && widget.onSelectPatient != null;
+              final row = Row(
+                children: [
+                  Icon(Icons.person_outline, size: 14, color: canOpen ? AppTheme.primaryBlue : AppTheme.textSecondary),
+                  SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      '${evt.patientName}${evt.patientId != null ? ' (${evt.patientId})' : ''}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: canOpen ? AppTheme.primaryBlue : AppTheme.textSecondary,
+                        fontWeight: canOpen ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (canOpen)
+                    Icon(Icons.open_in_new_rounded, size: 12, color: AppTheme.primaryBlue),
+                ],
+              );
+
+              if (!canOpen) return row;
+              final target = linkedPatient;
+              return InkWell(
+                onTap: () => widget.onSelectPatient!(target),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: row,
                 ),
-              ),
-            ],
+              );
+            },
           ),
 
           if (evt.notes.isNotEmpty) ...[

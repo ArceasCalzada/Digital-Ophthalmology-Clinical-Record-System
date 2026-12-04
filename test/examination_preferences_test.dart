@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ophthalmology_clinical_record_system/models/patient.dart';
 import 'package:ophthalmology_clinical_record_system/models/drawing_stroke.dart';
+import 'package:ophthalmology_clinical_record_system/models/team.dart';
 import 'package:ophthalmology_clinical_record_system/services/auth_service.dart';
 import 'package:ophthalmology_clinical_record_system/services/draft_manager_service.dart';
 import 'package:ophthalmology_clinical_record_system/services/examination_preferences_store.dart';
+import 'package:ophthalmology_clinical_record_system/services/team_service.dart';
 import 'package:ophthalmology_clinical_record_system/theme/app_theme.dart';
 import 'package:ophthalmology_clinical_record_system/views/eye_exam_view.dart';
 import 'package:ophthalmology_clinical_record_system/views/main_layout.dart';
@@ -43,6 +45,7 @@ void main() {
     await AuthService.instance.resetForTesting();
     ExaminationPreferencesStore.instance.reset();
     DraftManagerService().clearAllDrafts();
+    TeamService.instance.setActiveRoleForTesting(TeamRole.owner);
     PatientRepository.clearForTesting();
     PatientRepository.addPatient(testPatient);
   });
@@ -51,6 +54,7 @@ void main() {
     await AuthService.instance.resetForTesting();
     ExaminationPreferencesStore.instance.reset();
     DraftManagerService().clearAllDrafts();
+    TeamService.instance.setActiveRoleForTesting(TeamRole.owner);
     PatientRepository.clearForTesting();
   });
 
@@ -764,6 +768,192 @@ void main() {
       expect(json['template'], 'Anterior Segment / Cornea');
       final fromJson = PaperSheetDrawingData.fromJson(json);
       expect(fromJson.template, 'Anterior Segment / Cornea');
+    });
+  });
+
+  group('Patient Directory, Dashboard Search & RBAC Default Patient View Tests', () {
+    Future<void> pumpView(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    test('Per-user local persistence isolates preferences across users and retains across reloads', () async {
+      final store = ExaminationPreferencesStore.instance;
+
+      await store.updatePreferences(
+        patientView: ExaminationPreferencesStore.viewPrescriptions,
+        uid: 'doctor_uid_1',
+      );
+      expect(store.defaultPatientView, ExaminationPreferencesStore.viewPrescriptions);
+
+      // Simulate logout
+      store.reset();
+      expect(store.defaultPatientView, ExaminationPreferencesStore.viewEhrProfile);
+
+      // Assistant logs in on same workstation: must NOT inherit doctor's preference
+      await store.loadLocal('assistant_uid_2');
+      expect(store.defaultPatientView, ExaminationPreferencesStore.viewEhrProfile);
+
+      // Doctor logs back in: saved preference is restored cleanly
+      await store.loadLocal('doctor_uid_1');
+      expect(store.defaultPatientView, ExaminationPreferencesStore.viewPrescriptions);
+    });
+
+    testWidgets('Opening a patient from Patient Directory routes to New Eye Exam Workstation with patient context pre-bound', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1600, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await attachBackend();
+      await AuthService.instance.signIn('doctor@clinic.test', 'Doctor@123');
+      TeamService.instance.setActiveRoleForTesting(TeamRole.owner);
+
+      ExaminationPreferencesStore.instance.fromMap({
+        'defaultPatientView': ExaminationPreferencesStore.viewNewExam,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MainLayout(onLogout: () {}),
+        ),
+      );
+      await pumpView(tester);
+
+      // Navigate to Patients Directory ('Records') from sidebar
+      final patientsNav = find.text('Records');
+      expect(patientsNav, findsWidgets);
+      await tester.tap(patientsNav.first);
+      await pumpView(tester);
+
+      // Verify Patient Directory is showing Eleanor Vance and tap the patient directly
+      final patientEntry = find.text('Eleanor Vance');
+      expect(patientEntry, findsWidgets);
+      await tester.ensureVisible(patientEntry.first);
+      await tester.tap(patientEntry.first);
+      await pumpView(tester);
+
+      // Routes directly to EyeExamView pre-bound to Eleanor Vance
+      expect(find.byType(EyeExamView), findsOneWidget);
+      final examView = tester.widget<EyeExamView>(find.byType(EyeExamView));
+      expect(examView.patient?.id, testPatient.id);
+      expect(examView.patient?.fullName, 'Eleanor Vance');
+    });
+
+    testWidgets('Opening a patient from Patient Directory routes to Prescriptions with patient pre-populated', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1600, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await attachBackend();
+      await AuthService.instance.signIn('doctor@clinic.test', 'Doctor@123');
+      TeamService.instance.setActiveRoleForTesting(TeamRole.owner);
+
+      ExaminationPreferencesStore.instance.fromMap({
+        'defaultPatientView': ExaminationPreferencesStore.viewPrescriptions,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MainLayout(onLogout: () {}),
+        ),
+      );
+      await pumpView(tester);
+
+      // Navigate to Patients Directory ('Records')
+      await tester.tap(find.text('Records').first);
+      await pumpView(tester);
+
+      // Tap patient in Patient Directory
+      final patientEntry = find.text('Eleanor Vance');
+      expect(patientEntry, findsWidgets);
+      await tester.ensureVisible(patientEntry.first);
+      await tester.tap(patientEntry.first);
+      await pumpView(tester);
+
+      // Routes directly to PrescriptionView with Eleanor Vance pre-populated
+      expect(find.byType(PrescriptionView), findsOneWidget);
+      final rxView = tester.widget<PrescriptionView>(find.byType(PrescriptionView));
+      expect(rxView.initialPatient?.id, testPatient.id);
+      expect(rxView.initialPatient?.fullName, 'Eleanor Vance');
+    });
+
+    testWidgets('Opening a patient from Patient Directory routes to Past Encounters Timeline tab', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1600, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await attachBackend();
+      await AuthService.instance.signIn('doctor@clinic.test', 'Doctor@123');
+      TeamService.instance.setActiveRoleForTesting(TeamRole.owner);
+
+      ExaminationPreferencesStore.instance.fromMap({
+        'defaultPatientView': ExaminationPreferencesStore.viewEncountersTimeline,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MainLayout(onLogout: () {}),
+        ),
+      );
+      await pumpView(tester);
+
+      // Navigate to Patients Directory ('Records')
+      await tester.tap(find.text('Records').first);
+      await pumpView(tester);
+
+      // Tap patient in Patient Directory
+      final patientEntry = find.text('Eleanor Vance');
+      expect(patientEntry, findsWidgets);
+      await tester.ensureVisible(patientEntry.first);
+      await tester.tap(patientEntry.first);
+      await pumpView(tester);
+
+      // Routes directly to PatientProfileView on Examination History / Past Encounters tab (index 1)
+      expect(find.byType(PatientProfileView), findsOneWidget);
+      final profileView = tester.widget<PatientProfileView>(find.byType(PatientProfileView));
+      expect(profileView.patientId, testPatient.id);
+      expect(profileView.initialTabIndex, 1);
+    });
+
+    testWidgets('Assistant role safely falls back to permitted Patient EHR Profile even if doctor-only default view is set', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1600, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await attachBackend();
+      await AuthService.instance.signIn('doctor@clinic.test', 'Doctor@123');
+      // Restrict role to assistant
+      TeamService.instance.setActiveRoleForTesting(TeamRole.assistant);
+
+      // Even if New Eye Exam Workstation is configured, assistant must be safely routed to Patient EHR Profile
+      ExaminationPreferencesStore.instance.fromMap({
+        'defaultPatientView': ExaminationPreferencesStore.viewNewExam,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MainLayout(onLogout: () {}),
+        ),
+      );
+      await pumpView(tester);
+
+      final patientEntry = find.text('Eleanor Vance');
+      expect(patientEntry, findsWidgets);
+      await tester.ensureVisible(patientEntry.first);
+      await tester.tap(patientEntry.first);
+      await pumpView(tester);
+
+      // Assistant is safely routed to PatientProfileView (index 0) and NOT blocked or sent to EyeExamView
+      expect(find.byType(EyeExamView), findsNothing);
+      expect(find.byType(PrescriptionView), findsNothing);
+      expect(find.byType(PatientProfileView), findsOneWidget);
+      final profileView = tester.widget<PatientProfileView>(find.byType(PatientProfileView));
+      expect(profileView.patientId, testPatient.id);
+      expect(profileView.initialTabIndex, 0);
     });
   });
 }

@@ -985,20 +985,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
         },
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: AppTheme.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: AppTheme.primaryBlue.withValues(alpha: 0.3)),
           ),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.folder_shared_outlined, color: AppTheme.primaryBlue, size: 14),
               SizedBox(width: 4),
-              Text(
-                'View Profile',
-                style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold, fontSize: 12),
+              Flexible(
+                child: Text(
+                  'View Profile',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold, fontSize: 12),
+                ),
               ),
             ],
           ),

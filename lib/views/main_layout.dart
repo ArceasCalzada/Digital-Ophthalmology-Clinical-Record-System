@@ -203,18 +203,44 @@ class _MainLayoutState extends State<MainLayout> {
 
   void _navigateToPatientProfile(Patient patient) {
     final defaultView = ExaminationPreferencesStore.instance.defaultPatientView;
+    final canWriteVisits = TeamService.instance.canWriteVisits && !TeamService.instance.isAssistant;
+    final canSeeVisits = TeamService.instance.canSeeVisits && !TeamService.instance.isAssistant;
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
     switch (defaultView) {
       case ExaminationPreferencesStore.viewNewExam:
       case 'Clinical Examination':
-        _startExamForPatient(patient, isMobileScreen: false);
+        if (canWriteVisits && !isMobile) {
+          _startExamForPatient(patient, isMobileScreen: false);
+        } else {
+          // Safely route assistant accounts or mobile viewports to permitted Patient EHR Profile
+          setState(() {
+            _selectedPatient = patient;
+            _patientProfileInitialTab = 0;
+            _isExamMode = false;
+            _selectedIndex = 2; // Desktop Patients/Records tab
+            _mobileTabIndex = 3; // Mobile Records tab
+          });
+        }
         break;
       case ExaminationPreferencesStore.viewPrescriptions:
-        _openPrescriptionForPatient(patient, isMobileScreen: false);
+        if (canWriteVisits && !isMobile) {
+          _openPrescriptionForPatient(patient, isMobileScreen: false);
+        } else {
+          // Safely route assistant accounts or mobile viewports to permitted Patient EHR Profile
+          setState(() {
+            _selectedPatient = patient;
+            _patientProfileInitialTab = 0;
+            _isExamMode = false;
+            _selectedIndex = 2; // Desktop Patients/Records tab
+            _mobileTabIndex = 3; // Mobile Records tab
+          });
+        }
         break;
       case ExaminationPreferencesStore.viewEncountersTimeline:
         setState(() {
           _selectedPatient = patient;
-          _patientProfileInitialTab = 1;
+          _patientProfileInitialTab = canSeeVisits ? 1 : 0;
           _isExamMode = false;
           _selectedIndex = 2; // Desktop Patients/Records tab
           _mobileTabIndex = 3; // Mobile Records tab
@@ -454,6 +480,7 @@ class _MainLayoutState extends State<MainLayout> {
 
     if (_isExamMode && _selectedPatient != null && _selectedIndex == 3) {
       return EyeExamView(
+        key: ValueKey('eye_exam_${_selectedPatient!.id}'),
         patient: _selectedPatient,
         onExamComplete: (completedPatient) {
           setState(() {
@@ -490,6 +517,7 @@ class _MainLayoutState extends State<MainLayout> {
         if (_selectedPatient != null) {
           if (_isPatientValidForActiveTeam(_selectedPatient)) {
             return PatientProfileView(
+              key: ValueKey('patient_profile_${_selectedPatient!.id}_$_patientProfileInitialTab'),
               patientId: _selectedPatient!.id,
               patient: _selectedPatient,
               initialTabIndex: _patientProfileInitialTab,
@@ -510,6 +538,7 @@ class _MainLayoutState extends State<MainLayout> {
       case 3:
         final validPatient = _isPatientValidForActiveTeam(_selectedPatient) ? _selectedPatient : null;
         return EyeExamView(
+          key: ValueKey('eye_exam_${validPatient?.id ?? "new"}'),
           patient: validPatient,
           onExamComplete: (completedPatient) {
             setState(() {
@@ -523,6 +552,7 @@ class _MainLayoutState extends State<MainLayout> {
       case 4:
         final validPatient = _isPatientValidForActiveTeam(_selectedPatient) ? _selectedPatient : null;
         return PrescriptionView(
+          key: ValueKey('prescription_${validPatient?.id ?? "none"}'),
           initialPatient: validPatient,
         );
       case 5:
@@ -555,6 +585,7 @@ class _MainLayoutState extends State<MainLayout> {
       default:
         if (_selectedPatient != null) {
           return PatientProfileView(
+            key: ValueKey('mobile_patient_profile_${_selectedPatient!.id}_$_patientProfileInitialTab'),
             patientId: _selectedPatient!.id,
             patient: _selectedPatient,
             initialTabIndex: _patientProfileInitialTab,

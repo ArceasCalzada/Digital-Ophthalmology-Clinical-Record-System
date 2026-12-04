@@ -132,6 +132,17 @@ class _EyeExamViewState extends State<EyeExamView> {
   }
 
   @override
+  void didUpdateWidget(covariant EyeExamView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.patient != null && widget.patient?.id != oldWidget.patient?.id) {
+      setState(() {
+        _populateFromPatient(widget.patient!);
+        _checkAndRestoreDraft();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     ExaminationPreferencesStore.instance.removeListener(_onPreferencesChanged);
     _nameController.dispose();

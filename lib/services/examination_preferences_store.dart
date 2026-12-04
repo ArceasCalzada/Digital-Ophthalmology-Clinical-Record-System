@@ -85,7 +85,7 @@ class ExaminationPreferencesStore extends ChangeNotifier {
       final key = (effectiveUid != null && effectiveUid.isNotEmpty)
           ? '$_prefsKeyPrefix$effectiveUid'
           : 'examination_preferences_default';
-      final raw = prefs.getString(key) ?? prefs.getString('examination_preferences_default');
+      final raw = prefs.getString(key);
       if (raw != null && raw.isNotEmpty) {
         final data = jsonDecode(raw) as Map<String, dynamic>;
         _applyMap(data);
@@ -104,8 +104,9 @@ class ExaminationPreferencesStore extends ChangeNotifier {
       final raw = jsonEncode(toMap());
       if (effectiveUid != null && effectiveUid.isNotEmpty) {
         await prefs.setString('$_prefsKeyPrefix$effectiveUid', raw);
+      } else {
+        await prefs.setString('examination_preferences_default', raw);
       }
-      await prefs.setString('examination_preferences_default', raw);
     } catch (e) {
       debugPrint('ExaminationPreferencesStore saveLocal notice: $e');
     }

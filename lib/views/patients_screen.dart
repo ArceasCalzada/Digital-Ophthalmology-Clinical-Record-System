@@ -773,45 +773,49 @@ class _PatientsScreenState extends State<PatientsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 20,
-                          backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.1),
-                          child: Text(
-                            patient.fullName.isNotEmpty ? patient.fullName[0] : 'P',
-                            style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold, fontSize: 14),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => widget.onSelectPatient(patient),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                            child: Text(
+                              patient.fullName.isNotEmpty ? patient.fullName[0] : 'P',
+                              style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
                           ),
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                patient.fullName,
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.textPrimary),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                '${patient.mrn} • ${patient.gender}, ${patient.age}y',
-                                style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
-                              ),
-                            ],
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  patient.fullName,
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.textPrimary),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  '${patient.mrn} • ${patient.gender}, ${patient.age}y',
+                                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryBlue.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
+                          Container(
+                            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${patient.totalVisits} Visits',
+                              style: TextStyle(color: AppTheme.primaryBlue, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
                           ),
-                          child: Text(
-                            '${patient.totalVisits} Visits',
-                            style: TextStyle(color: AppTheme.primaryBlue, fontSize: 10, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
 
                     SizedBox(height: 6),
@@ -819,14 +823,25 @@ class _PatientsScreenState extends State<PatientsScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(Icons.phone_outlined, size: 12, color: AppTheme.textSecondary),
-                            SizedBox(width: 4),
-                            Text(patient.phone, style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-                          ],
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.phone_outlined, size: 12, color: AppTheme.textSecondary),
+                              SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  patient.phone,
+                                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        SizedBox(width: 8),
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.history_outlined, size: 12, color: AppTheme.textSecondary),
                             SizedBox(width: 4),
@@ -894,20 +909,24 @@ class _PatientsScreenState extends State<PatientsScreen> {
         onTap: () => widget.onSelectPatient(patient),
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: AppTheme.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: AppTheme.primaryBlue.withValues(alpha: 0.3)),
           ),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.folder_shared_outlined, color: AppTheme.primaryBlue, size: 14),
               SizedBox(width: 4),
-              Text(
-                'View Profile',
-                style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold, fontSize: 12),
+              Flexible(
+                child: Text(
+                  'View Profile',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.bold, fontSize: 12),
+                ),
               ),
             ],
           ),
@@ -1044,8 +1063,12 @@ class _PatientsScreenState extends State<PatientsScreen> {
                           Text(patient.fullName, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                         ],
                       ),
+                      onTap: () => widget.onSelectPatient(patient),
                     ),
-                    DataCell(Text(patient.mrn, style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w500))),
+                    DataCell(
+                      Text(patient.mrn, style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w500)),
+                      onTap: () => widget.onSelectPatient(patient),
+                    ),
                     DataCell(Text('${patient.age}y / ${patient.gender}', style: TextStyle(color: AppTheme.textPrimary))),
                     DataCell(Text(patient.phone, style: TextStyle(color: AppTheme.textSecondary))),
                     DataCell(Text(formatClinicalDate(patient.lastVisitDate), style: TextStyle(color: AppTheme.textPrimary))),
